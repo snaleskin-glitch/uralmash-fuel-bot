@@ -2,7 +2,7 @@ import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-url = "https://gpnbonus.ru/api/stations/list"
+url = url = "https://proxy.cors.dev/https://gpnbonus.ru/api/stations/list"
 
 request = Request(
     url,
