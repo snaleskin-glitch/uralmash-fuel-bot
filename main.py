@@ -79,78 +79,134 @@ def save_state():
 
 
 def fetch_snapshot():
+    """
+    Получает актуальное наличие топлива с API карты Газпромнефти.
+    API ожидает POST с JSON-телом {}. В ответе все АЗС России,
+    поэтому выбираем только наши четыре станции по id.
+    """
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
         ),
-        "Accept": "application/json",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "ru-RU,ru;q=0.9",
+        "Content-Type": "application/json",
+        "Origin": "https://gpnbonus.ru",
+        "Referer": "https://gpnbonus.ru/fuel/refuel-map",
+        "X-Requested-With": "XMLHttpRequest",
     }
 
-    logger.info(
-        "Запрос к карте АЗС. Connect timeout=%s, read timeout=%s",
-        CONNECT_TIMEOUT,
-        READ_TIMEOUT,
+    station_ids = {str(station_id) for station_id in STATIONS}
+    last_error = None
+
+    for attempt in range(1, 4):
+        try:
+            logger.info(
+                "Запрос наличия топлива: POST %s (попытка %s/3)",
+                API_URL,
+                attempt,
+            )
+
+            response = requests.post(
+                API_URL,
+                json={},
+                headers=headers,
+                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+            )
+
+            logger.info(
+                "Ответ API Газпромнефти: HTTP %s, %s байт",
+                response.status_code,
+                len(response.content),
+            )
+            response.raise_for_status()
+
+            try:
+                data = response.json()
+            except ValueError as error:
+                preview = response.text[:300].replace("\\n", " ")
+                raise ValueError(
+                    "API вернул не JSON. Начало ответа: " + preview
+                ) from error
+
+            if not isinstance(data, dict):
+                raise ValueError(
+                    "Неожиданный формат API: ожидался JSON-объект"
+                )
+
+            stations_data = data.get("stations")
+            if not isinstance(stations_data, list):
+                raise ValueError(
+                    "В ответе API отсутствует массив stations"
+                )
+
+            found = {}
+
+            for station in stations_data:
+                if not isinstance(station, dict):
+                    continue
+
+                station_id = str(station.get("id"))
+                if station_id not in station_ids:
+                    continue
+
+                oils = station.get("oils")
+                result = {}
+
+                for fuel_id in FUELS:
+                    if isinstance(oils, dict) and fuel_id in oils:
+                        value = oils[fuel_id]
+                        result[fuel_id] = (
+                            value if isinstance(value, bool) else None
+                        )
+                    else:
+                        # None означает «нет данных/неизвестно»,
+                        # а False — подтверждённое отсутствие топлива.
+                        result[fuel_id] = None
+
+                found[station_id] = result
+
+            missing_ids = sorted(station_ids - set(found))
+            logger.info(
+                "API вернул %s АЗС всего; найдено наших: %s из %s",
+                len(stations_data),
+                len(found),
+                len(STATIONS),
+            )
+
+            if missing_ids:
+                logger.warning(
+                    "В ответе API не найдены ID наших АЗС: %s",
+                    ", ".join(missing_ids),
+                )
+
+            if not found:
+                raise ValueError(
+                    "API ответил, но ни одна отслеживаемая АЗС не найдена. "
+                    "Проверьте ID станций."
+                )
+
+            return found
+
+        except (requests.RequestException, ValueError) as error:
+            last_error = error
+            logger.warning(
+                "Не удалось получить/разобрать данные API (попытка %s/3): %s",
+                attempt,
+                error,
+            )
+
+            if attempt < 3:
+                delay = attempt * 3
+                logger.info("Повторный запрос через %s сек.", delay)
+                import time
+                time.sleep(delay)
+
+    raise RuntimeError(
+        f"Не удалось получить данные Газпромнефти после 3 попыток: {last_error}"
     )
-
-    response = requests.get(
-        API_URL,
-        headers=headers,
-        timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    # Поддерживаем список непосредственно в ответе
-    # или список внутри поля stations
-    if isinstance(data, list):
-        stations_data = data
-    elif isinstance(data, dict):
-        stations_data = data.get("stations")
-    else:
-        stations_data = None
-
-    if not isinstance(stations_data, list):
-        raise ValueError(
-            "Неожиданный формат ответа карты АЗС"
-        )
-
-    found = {}
-
-    for station in stations_data:
-        if not isinstance(station, dict):
-            continue
-
-        station_id = str(station.get("id"))
-
-        if station_id not in {str(x) for x in STATIONS}:
-            continue
-
-        oils = station.get("oils")
-        result = {}
-
-        for fuel_id in FUELS:
-            if isinstance(oils, dict) and fuel_id in oils:
-                value = oils[fuel_id]
-
-                if isinstance(value, bool):
-                    result[fuel_id] = value
-                else:
-                    result[fuel_id] = None
-            else:
-                result[fuel_id] = None
-
-        found[station_id] = result
-
-    logger.info(
-        "Получены данные по %s из %s отслеживаемых АЗС",
-        len(found),
-        len(STATIONS),
-    )
-
-    return found
 
 
 def fuel_text(value):
