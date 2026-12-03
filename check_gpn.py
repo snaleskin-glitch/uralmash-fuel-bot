@@ -1,5 +1,4 @@
 
-
 import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -18,6 +17,7 @@ request = Request(
 try:
     with urlopen(request, timeout=15) as response:
         body = response.read().decode("utf-8")
+
         print("УСПЕХ! Соединение установлено.")
         print("HTTP статус:", response.status)
 
@@ -39,3 +39,5 @@ except HTTPError as error:
 
 except Exception as error:
     print("ОШИБКА СОЕДИНЕНИЯ:", repr(error))
+
+
