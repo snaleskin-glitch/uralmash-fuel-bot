@@ -75,7 +75,7 @@ def fetch_snapshot():
     response = requests.get(
         API_URL,
         headers=headers,
-        timeout=(10, 30),
+        timeout=(5, 15),
     )
     response.raise_for_status()
 
