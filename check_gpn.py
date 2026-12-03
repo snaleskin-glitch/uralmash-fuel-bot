@@ -14,7 +14,7 @@ request = Request(
 )
 
 try:
-    with urlopen(request, timeout=15) as response:
+    with urlopen(request, timeout=40) as response:
         body = response.read().decode("utf-8")
 
         print("УСПЕХ! Соединение установлено.")
