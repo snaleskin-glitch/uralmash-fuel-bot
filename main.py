@@ -63,20 +63,19 @@ def save_state():
     temp.replace(STATE_FILE)
 
 
-def fetch_snapshot():
+def def fetch_snapshot():
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
         ),
-      "Accept": "application/json",
+        "Accept": "application/json",
     }
 
     response = requests.get(
         API_URL,
-        json={},
         headers=headers,
-       timeout=(10, 30),
+        timeout=(10, 30),
     )
     response.raise_for_status()
 
