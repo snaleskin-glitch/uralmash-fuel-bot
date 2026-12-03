@@ -69,14 +69,14 @@ def fetch_snapshot():
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
         ),
-        "Content-Type": "application/json",
+        "application/json",
     }
 
-    response = requests.post(
+    response = requests.get(
         API_URL,
         json={},
         headers=headers,
-        timeout=30,
+       timeout=(10, 30),
     )
     response.raise_for_status()
 
