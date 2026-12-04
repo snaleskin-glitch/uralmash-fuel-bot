@@ -647,12 +647,12 @@ def fetch_snapshot():
 
 def fuel_text(value):
     if value is True:
-        return "ЕСТЬ"
+        return "🟢 ЕСТЬ"
 
     if value is False:
-        return "НЕТ"
+        return "🔴 НЕТ"
 
-    return "НЕТ ДАННЫХ"
+    return "⚪ НЕТ ДАННЫХ"
 
 
 def format_price(value):
