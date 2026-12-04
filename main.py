@@ -163,7 +163,7 @@ async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Пока пользователей нет.")
         return
 
-    lines = ["👥 Пользователи бота:\\n"]
+    lines = ["👥 Пользователи бота:\n"]
     for user_id, record in sorted(
         users.items(),
         key=lambda item: item[1].get("last_seen", ""),
@@ -179,13 +179,13 @@ async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         first_seen = record.get("first_seen", "неизвестно")
         last_seen = record.get("last_seen", "неизвестно")
         lines.append(
-            f"• {name}{username}\\n"
-            f"  ID: {user_id}\\n"
-            f"  Первый визит: {first_seen[:10]}\\n"
-            f"  Последний визит: {last_seen[:10]}\\n"
+            f"• {name}{username}\n"
+            f"  ID: {user_id}\n"
+            f"  Первый визит: {first_seen[:10]}\n"
+            f"  Последний визит: {last_seen[:10]}\n"
         )
 
-    await update.message.reply_text("\\n".join(lines))
+    await update.message.reply_text("\n".join(lines))
 
 
 def fetch_snapshot():
