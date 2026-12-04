@@ -31,7 +31,7 @@ MENU_BUTTONS = {
     "⛽ Бензин: наличие и цены": "status",
     "📍 Список АЗС": "gasstations",
     "⚙️ Настройки": "settings",
-    "🚿 Самообслуживание": "self_washes",
+    "🚿 Мойки самообслуживания": "self_washes",
     "🧽 Ручные автомойки": "hand_washes",
     "🤖 Автоматические мойки": "automatic_washes",
     "✨ Детейлинг и уход": "detailing",
@@ -364,7 +364,7 @@ MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton("⛽ Бензин: наличие и цены")],
         [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
-        [KeyboardButton("🚿 Самообслуживание")],
+        [KeyboardButton("🚿 Мойки самообслуживания")],
         [KeyboardButton("🧽 Ручные автомойки")],
         [KeyboardButton("🤖 Автоматические мойки")],
         [KeyboardButton("✨ Детейлинг и уход")],
