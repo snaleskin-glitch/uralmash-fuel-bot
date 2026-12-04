@@ -29,6 +29,7 @@ API_URL = "https://tboo.ru/gpn/data.json"
 
 MENU_BUTTONS = {
     "⛽ Бензин: наличие и цены": "status",
+    "🚗 Автоуслуги": "autoservices",
     "📍 Список АЗС": "gasstations",
     "⚙️ Настройки": "settings",
     "🚿 Мойки самообслуживания": "self_washes",
@@ -39,6 +40,7 @@ MENU_BUTTONS = {
     "🔔 Включить уведомления": "start",
     "🔕 Отключить уведомления": "stop",
     "📊 Статистика": "stats",
+    "↩️ Назад": "main_menu",
 }
 
 SELF_WASHES_TEXT = """🚿 МОЙКИ САМООБСЛУЖИВАНИЯ — ОРДЖОНИКИДЗЕВСКИЙ РАЙОН
@@ -363,14 +365,22 @@ DETAILING_TEXT = """✨ ДЕТЕЙЛИНГ И КОМПЛЕКСНЫЙ УХОД �
 MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton("⛽ Бензин: наличие и цены")],
-        [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
+        [KeyboardButton("🚗 Автоуслуги")],
+    ],
+    resize_keyboard=True,
+)
+
+AUTO_KEYBOARD = ReplyKeyboardMarkup(
+    [
         [KeyboardButton("🚿 Мойки самообслуживания")],
         [KeyboardButton("🧽 Ручные автомойки")],
         [KeyboardButton("🤖 Автоматические мойки")],
         [KeyboardButton("✨ Детейлинг и уход")],
         [KeyboardButton("🚗 Автомагазины")],
+        [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
         [KeyboardButton("🔔 Включить уведомления"), KeyboardButton("🔕 Отключить уведомления")],
         [KeyboardButton("📊 Статистика")],
+        [KeyboardButton("↩️ Назад")],
     ],
     resize_keyboard=True,
 )
@@ -782,7 +792,17 @@ async def menu_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.message is None or update.message.text is None:
         return
     action = MENU_BUTTONS.get(update.message.text)
-    if action == "status":
+    if action == "autoservices":
+        await update.message.reply_text(
+            "🚗 Раздел автоуслуг. Выбери нужный пункт:",
+            reply_markup=AUTO_KEYBOARD,
+        )
+    elif action == "main_menu":
+        await update.message.reply_text(
+            "Главное меню:",
+            reply_markup=MAIN_KEYBOARD,
+        )
+    elif action == "status":
         await status(update, context)
     elif action == "gasstations":
         await gasstations(update, context)
