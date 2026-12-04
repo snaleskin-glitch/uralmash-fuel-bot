@@ -8,11 +8,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
-from telegram import Update
+from telegram import Update, ReplyKeyboardMarkup, KeyboardButton
 from telegram.ext import (
     Application,
     CommandHandler,
+    MessageHandler,
     ContextTypes,
+    filters,
 )
 
 # Настройки
@@ -24,6 +26,25 @@ except ValueError:
     OWNER_ID = None
 
 API_URL = "https://tboo.ru/gpn/data.json"
+
+MENU_BUTTONS = {
+    "⛽ Наличие и цены": "status",
+    "📍 Список АЗС": "gasstations",
+    "⚙️ Настройки": "settings",
+    "🔔 Включить уведомления": "start",
+    "🔕 Отключить уведомления": "stop",
+    "📊 Статистика": "stats",
+}
+
+MAIN_KEYBOARD = ReplyKeyboardMarkup(
+    [
+        [KeyboardButton("⛽ Наличие и цены")],
+        [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
+        [KeyboardButton("🔔 Включить уведомления"), KeyboardButton("🔕 Отключить уведомления")],
+        [KeyboardButton("📊 Статистика")],
+    ],
+    resize_keyboard=True,
+)
 
 POLL_SECONDS = 300
 CONNECT_TIMEOUT = 5
@@ -331,7 +352,8 @@ async def start(
         "/status — наличие топлива\n"
         "/gasstations — список АЗС\n"
         "/settings — настройки\n"
-        "/stop — отключить уведомления"
+        "/stop — отключить уведомления",
+        reply_markup=MAIN_KEYBOARD,
     )
 
 
@@ -426,6 +448,25 @@ async def settings(
     )
 
 
+async def menu_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обрабатывает нажатия постоянной клавиатуры, сохраняя старые команды."""
+    if update.message is None or update.message.text is None:
+        return
+    action = MENU_BUTTONS.get(update.message.text)
+    if action == "status":
+        await status(update, context)
+    elif action == "gasstations":
+        await gasstations(update, context)
+    elif action == "settings":
+        await settings(update, context)
+    elif action == "start":
+        await start(update, context)
+    elif action == "stop":
+        await stop(update, context)
+    elif action == "stats":
+        await stats_command(update, context)
+
+
 async def monitor(app: Application):
     while True:
         try:
@@ -512,6 +553,7 @@ def main():
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("users", users_command))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, menu_button))
 
     logger.info("Бот запускается")
 
