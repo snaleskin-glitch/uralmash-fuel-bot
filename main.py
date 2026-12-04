@@ -115,7 +115,7 @@ def fetch_snapshot():
                     continue
                 if str(station.get("b", "")).upper() != "GPN":
                     continue
-                name_match = re.search(r"№\\s*0*(\\d+)", str(station.get("n", "")))
+                name_match = re.search(r"№\s*0*(\d+)", str(station.get("n", "")))
                 if not name_match:
                     continue
                 station_id = int(name_match.group(1))
