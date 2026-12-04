@@ -30,6 +30,7 @@ API_URL = "https://tboo.ru/gpn/data.json"
 MENU_BUTTONS = {
     "⛽ Бензин: наличие и цены": "status",
     "🚗 Автоуслуги": "autoservices",
+    "⚙️ Управление": "management",
     "📍 Список АЗС": "gasstations",
     "⚙️ Настройки": "settings",
     "🚿 Мойки самообслуживания": "self_washes",
@@ -366,6 +367,7 @@ MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton("⛽ Бензин: наличие и цены")],
         [KeyboardButton("🚗 Автоуслуги")],
+        [KeyboardButton("⚙️ Управление")],
     ],
     resize_keyboard=True,
 )
@@ -377,8 +379,17 @@ AUTO_KEYBOARD = ReplyKeyboardMarkup(
         [KeyboardButton("🤖 Автоматические мойки")],
         [KeyboardButton("✨ Детейлинг и уход")],
         [KeyboardButton("🚗 Автомагазины")],
-        [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
-        [KeyboardButton("🔔 Включить уведомления"), KeyboardButton("🔕 Отключить уведомления")],
+        [KeyboardButton("↩️ Назад")],
+    ],
+    resize_keyboard=True,
+)
+
+MANAGEMENT_KEYBOARD = ReplyKeyboardMarkup(
+    [
+        [KeyboardButton("📍 Список АЗС")],
+        [KeyboardButton("⚙️ Настройки")],
+        [KeyboardButton("🔔 Включить уведомления")],
+        [KeyboardButton("🔕 Отключить уведомления")],
         [KeyboardButton("📊 Статистика")],
         [KeyboardButton("↩️ Назад")],
     ],
@@ -796,6 +807,11 @@ async def menu_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             "🚗 Раздел автоуслуг. Выбери нужный пункт:",
             reply_markup=AUTO_KEYBOARD,
+        )
+    elif action == "management":
+        await update.message.reply_text(
+            "⚙️ Управление ботом. Выбери нужный пункт:",
+            reply_markup=MANAGEMENT_KEYBOARD,
         )
     elif action == "main_menu":
         await update.message.reply_text(
