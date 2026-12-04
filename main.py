@@ -158,6 +158,7 @@ async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Эта команда доступна только владельцу бота.")
         return
 
+    record_activity(update, "users")
     users = state["stats"]["users"]
     if not users:
         await update.message.reply_text("Пока пользователей нет.")
