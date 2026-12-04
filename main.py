@@ -128,9 +128,13 @@ def fetch_snapshot():
                 for item in station.get("f", []):
                     if not isinstance(item, list) or len(item) < 3:
                         continue
-                    code, flag = str(item[0]), item[2]
-                    if code in FUELS and flag in (0, 1, False, True):
-                        fuel_flags[code] = bool(flag)
+                    code, raw_flag = str(item[0]), item[2]
+                    if code not in FUELS:
+                        continue
+                    if raw_flag in (0, 1, False, True):
+                        fuel_flags[code] = bool(raw_flag)
+                    elif str(raw_flag).strip() in ("0", "1"):
+                        fuel_flags[code] = str(raw_flag).strip() == "1"
                 found[str(station_id)] = {code: fuel_flags.get(code) for code in FUELS}
                 logger.info("Найдена %s: %s", station.get("n"), found[str(station_id)])
 
