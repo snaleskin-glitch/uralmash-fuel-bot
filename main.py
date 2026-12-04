@@ -31,15 +31,76 @@ MENU_BUTTONS = {
     "⛽ Наличие и цены": "status",
     "📍 Список АЗС": "gasstations",
     "⚙️ Настройки": "settings",
+    "🚿 Мойки самообслуживания": "self_washes",
+    "🧽 Обычные автомойки": "hand_washes",
     "🔔 Включить уведомления": "start",
     "🔕 Отключить уведомления": "stop",
     "📊 Статистика": "stats",
 }
 
+SELF_WASHES_TEXT = """🚿 МОЙКИ САМООБСЛУЖИВАНИЯ — УРАЛМАШ
+
+1. 150bar
+📍 пр. Орджоникидзе, 12
+🕒 Круглосуточно
+💰 80–380 ₽
+☎️ +7 343 200-11-22
+
+2. 100cars
+📍 пр. Космонавтов, 21А
+🕒 Круглосуточно
+💰 Цена уточняется на месте
+☎️ +7 923 000-15-32
+
+3. AVM
+📍 ул. Фронтовых Бригад, 2Б
+🕒 Круглосуточно
+💰 От 100 ₽ (по справочнику)
+☎️ +7 999 497-77-33
+
+4. GEIZER
+📍 ул. Ильича, 31А
+🕒 Круглосуточно
+💰 Цена уточняется на месте
+☎️ +7 982 600-97-77
+
+Цены и режим работы могут меняться. Перед поездкой лучше уточнить их по телефону или на месте."""
+
+HAND_WASHES_TEXT = """🧽 ОБЫЧНЫЕ АВТОМОЙКИ — УРАЛМАШ
+
+1. AQUAservice
+📍 ул. Бакинских Комиссаров, 2Б
+🕒 Ежедневно, 08:00–22:00
+💰 Примеры цен: от 530 ₽
+☎️ +7 343 226-13-13
+
+2. ZaCar
+📍 ул. Восстания, 48
+🕒 Ежедневно, 08:00–22:00
+💰 Актуальный прайс уточняется
+☎️ +7 343 290-94-84
+
+3. Автомойка на Победе
+📍 ул. Победы, 115
+💰 Ориентир — от 450 ₽ (по справочнику)
+☎️ +7 922 188-43-13
+🕒 Часы работы лучше уточнить
+
+4. GiMavto
+📍 ул. Ильича, 47
+🕒 Ежедневно, 09:00–21:00
+💰 Актуальный прайс уточняется
+☎️ +7 922 129-46-78
+
+Цены зависят от класса автомобиля и выбранного комплекса. Перед поездкой уточняйте стоимость и график по телефону."""
+
+
 MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
         [KeyboardButton("⛽ Наличие и цены")],
         [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
+        [KeyboardButton("🚿 Мойки самообслуживания")],
+        [KeyboardButton("🧽 Обычные автомойки")],
         [KeyboardButton("🔔 Включить уведомления"), KeyboardButton("🔕 Отключить уведомления")],
         [KeyboardButton("📊 Статистика")],
     ],
@@ -465,6 +526,12 @@ async def menu_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await stop(update, context)
     elif action == "stats":
         await stats_command(update, context)
+    elif action == "self_washes":
+        record_activity(update, "self_washes")
+        await update.message.reply_text(SELF_WASHES_TEXT, reply_markup=MAIN_KEYBOARD)
+    elif action == "hand_washes":
+        record_activity(update, "hand_washes")
+        await update.message.reply_text(HAND_WASHES_TEXT, reply_markup=MAIN_KEYBOARD)
 
 
 async def monitor(app: Application):
