@@ -117,7 +117,7 @@ def fetch_snapshot():
                     continue
                 station_address = str(station.get("a", ""))
                 station_city = str(station.get("c", ""))
-                name_match = re.search(r"№\s*0*(\d+)", str(station.get("n", "")))
+        match = re.search(r"\d+(?:[.,]\d+)?", str(value))
                 station_id = int(name_match.group(1)) if name_match else None
 
                 # Для Двуреченска дополнительно ищем по адресу:
