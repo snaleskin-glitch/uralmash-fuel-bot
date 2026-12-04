@@ -28,7 +28,7 @@ except ValueError:
 API_URL = "https://tboo.ru/gpn/data.json"
 
 MENU_BUTTONS = {
-    "⛽ Наличие и цены": "status",
+    "⛽ Бензин: наличие и цены": "status",
     "📍 Список АЗС": "gasstations",
     "⚙️ Настройки": "settings",
     "🚿 Самообслуживание": "self_washes",
@@ -340,7 +340,7 @@ DETAILING_TEXT = """✨ ДЕТЕЙЛИНГ И КОМПЛЕКСНЫЙ УХОД �
 
 MAIN_KEYBOARD = ReplyKeyboardMarkup(
     [
-        [KeyboardButton("⛽ Наличие и цены")],
+        [KeyboardButton("⛽ Бензин: наличие и цены")],
         [KeyboardButton("📍 Список АЗС"), KeyboardButton("⚙️ Настройки")],
         [KeyboardButton("🚿 Самообслуживание")],
         [KeyboardButton("🧽 Ручные автомойки")],
