@@ -103,6 +103,9 @@ def record_activity(update: Update, command: str):
     now = datetime.now(timezone.utc).isoformat()
     record = stats["users"].setdefault(user_key, {"first_seen": now, "last_seen": now})
     record["last_seen"] = now
+    record["first_name"] = user.first_name or ""
+    record["last_name"] = user.last_name or ""
+    record["username"] = user.username or ""
     commands = stats["commands"]
     commands[command] = commands.get(command, 0) + 1
     if command == "start":
@@ -147,6 +150,42 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     record_activity(update, "stats")
     await update.message.reply_text(format_stats())
+
+
+async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if OWNER_ID is None or user is None or user.id != OWNER_ID:
+        await update.message.reply_text("Эта команда доступна только владельцу бота.")
+        return
+
+    users = state["stats"]["users"]
+    if not users:
+        await update.message.reply_text("Пока пользователей нет.")
+        return
+
+    lines = ["👥 Пользователи бота:\\n"]
+    for user_id, record in sorted(
+        users.items(),
+        key=lambda item: item[1].get("last_seen", ""),
+        reverse=True,
+    ):
+        name = " ".join(
+            part for part in (
+                record.get("first_name", ""),
+                record.get("last_name", ""),
+            ) if part
+        ) or "Имя не указано"
+        username = f" (@{record['username']})" if record.get("username") else ""
+        first_seen = record.get("first_seen", "неизвестно")
+        last_seen = record.get("last_seen", "неизвестно")
+        lines.append(
+            f"• {name}{username}\\n"
+            f"  ID: {user_id}\\n"
+            f"  Первый визит: {first_seen[:10]}\\n"
+            f"  Последний визит: {last_seen[:10]}\\n"
+        )
+
+    await update.message.reply_text("\\n".join(lines))
 
 
 def fetch_snapshot():
@@ -459,6 +498,7 @@ def main():
     app.add_handler(CommandHandler("settings", settings))
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(CommandHandler("stats", stats_command))
+    app.add_handler(CommandHandler("users", users_command))
 
     logger.info("Бот запускается")
 
