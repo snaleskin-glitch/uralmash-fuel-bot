@@ -115,13 +115,19 @@ def fetch_snapshot():
                     continue
                 if str(station.get("b", "")).upper() != "GPN":
                     continue
+                station_address = str(station.get("a", ""))
+                station_city = str(station.get("c", ""))
                 name_match = re.search(r"№\s*0*(\d+)", str(station.get("n", "")))
-                if not name_match:
-                    continue
-                station_id = int(name_match.group(1))
+                station_id = int(name_match.group(1)) if name_match else None
+
+                # Для Двуреченска дополнительно ищем по адресу:
+                # в разных выгрузках номер станции может быть записан иначе.
+                if station_id != 20 and "двуреченск" in (station_address + " " + station_city).casefold() and "заводская" in station_address.casefold():
+                    station_id = 20
+
                 if station_id not in expected_ids:
                     continue
-                if address_hints[station_id].casefold() not in str(station.get("a", "")).casefold():
+                if address_hints[station_id].casefold() not in (station_address + " " + station_city).casefold():
                     continue
 
                 fuel_flags = {}
