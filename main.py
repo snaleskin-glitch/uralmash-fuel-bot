@@ -3,6 +3,7 @@ import os
 import json
 import asyncio
 import logging
+import re
 from pathlib import Path
 
 import requests
@@ -26,6 +27,7 @@ STATIONS = {
     6: "Космонавтов, 102",
     16: "Кислородная, 7/1",
     131: "Коммунистическая, 139",
+    20: "Двуреченск, Заводская, 2",
 }
 
 FUELS = {
@@ -87,7 +89,14 @@ def fetch_snapshot():
         "Accept": "application/json, text/plain, */*",
         "Referer": "https://tboo.ru/gpn/",
     }
-    expected_names = {"АЗС №" + str(station_id): str(station_id) for station_id in STATIONS}
+    expected_ids = set(STATIONS)
+    address_hints = {
+        41: "Фронтовых Бригад",
+        6: "Космонавтов",
+        16: "Кислородная",
+        131: "Коммунистическая",
+        20: "Заводская",
+    }
     last_error = None
 
     for attempt in range(1, 4):
@@ -106,10 +115,13 @@ def fetch_snapshot():
                     continue
                 if str(station.get("b", "")).upper() != "GPN":
                     continue
-                if "екатеринбург" not in str(station.get("c", "")).casefold():
+                name_match = re.search(r"№\\s*0*(\\d+)", str(station.get("n", "")))
+                if not name_match:
                     continue
-                station_id = expected_names.get(str(station.get("n", "")))
-                if station_id is None:
+                station_id = int(name_match.group(1))
+                if station_id not in expected_ids:
+                    continue
+                if address_hints[station_id].casefold() not in str(station.get("a", "")).casefold():
                     continue
 
                 fuel_flags = {}
@@ -122,10 +134,10 @@ def fetch_snapshot():
                 found[station_id] = {code: fuel_flags.get(code) for code in FUELS}
                 logger.info("Найдена %s: %s", station.get("n"), found[station_id])
 
-            missing = sorted(set(expected_names.values()) - set(found))
+            missing = sorted(expected_ids - {int(key) for key in found})
             logger.info("Данные обновлены: %s; найдено наших АЗС: %s из %s", data.get("updated", "неизвестно"), len(found), len(STATIONS))
             if missing:
-                logger.warning("Не найдены наши АЗС: %s", ", ".join(missing))
+                logger.warning("Не найдены наши АЗС: %s", ", ".join(map(str, missing)))
             if not found:
                 raise ValueError("Не найдена ни одна отслеживаемая АЗС")
             return found
@@ -160,7 +172,7 @@ async def start(
     await update.message.reply_text(
         "Привет! Я бот «Бензин Уралмаш».\n\n"
         "Подписка на уведомления включена.\n"
-        "Отслеживаю 4 АЗС Газпромнефть.\n"
+        "Отслеживаю 5 АЗС Газпромнефть.\n"
         "Проверка каждые 5 минут.\n\n"
         "Команды:\n"
         "/status — наличие топлива\n"
@@ -247,7 +259,7 @@ async def settings(
         "Настройки мониторинга:\n\n"
         "Период проверки: 5 минут\n"
         "Топливо: АИ-92 и АИ-95\n"
-        "АЗС: 4\n"
+        "АЗС: 5\n"
         "Уведомления: появление и исчезновение топлива\n"
     )
 
