@@ -131,17 +131,25 @@ def fetch_snapshot():
                     continue
 
                 fuel_flags = {}
+                fuel_prices = {}
                 for item in station.get("f", []):
                     if not isinstance(item, list) or len(item) < 3:
                         continue
-                    code, raw_flag = str(item[0]), item[2]
+                    code, raw_price, raw_flag = str(item[0]), item[1], item[2]
                     if code not in FUELS:
                         continue
                     if raw_flag in (0, 1, False, True):
                         fuel_flags[code] = bool(raw_flag)
                     elif str(raw_flag).strip() in ("0", "1"):
                         fuel_flags[code] = str(raw_flag).strip() == "1"
-                found[str(station_id)] = {code: fuel_flags.get(code) for code in FUELS}
+
+                    if raw_price not in (None, ""):
+                        fuel_prices[code] = raw_price
+
+                found[str(station_id)] = {
+                    **{code: fuel_flags.get(code) for code in FUELS},
+                    "_prices": fuel_prices,
+                }
                 logger.info("Найдена %s: %s", station.get("n"), found[str(station_id)])
 
             missing = sorted(expected_ids - {int(key) for key in found})
@@ -167,6 +175,22 @@ def fuel_text(value):
         return "НЕТ"
 
     return "НЕТ ДАННЫХ"
+
+
+def format_price(value):
+    """Форматирует цену из API; при отсутствии корректной цены возвращает None."""
+    if value in (None, ""):
+        return None
+    try:
+        match = re.search(r"\\d+(?:[.,]\\d+)?", str(value))
+        if not match:
+            return None
+        price = float(match.group(0).replace(",", "."))
+        if price <= 0:
+            return None
+        return f"{price:.2f}".replace(".", ",") + " ₽"
+    except (TypeError, ValueError):
+        return None
 
 
 async def start(
@@ -228,9 +252,11 @@ async def status(
 
             for fuel_id, fuel_name in FUELS.items():
                 value = values.get(fuel_id)
-                lines.append(
-                    f"{fuel_name}: {fuel_text(value)}"
-                )
+                price = format_price(values.get("_prices", {}).get(fuel_id))
+                line = f"{fuel_name}: {fuel_text(value)}"
+                if price:
+                    line += f" — {price}"
+                lines.append(line)
 
             lines.append("")
 
