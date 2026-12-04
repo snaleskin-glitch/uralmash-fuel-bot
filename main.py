@@ -117,7 +117,7 @@ def fetch_snapshot():
                     continue
                 station_address = str(station.get("a", ""))
                 station_city = str(station.get("c", ""))
-        match = re.search(r"\d+(?:[.,]\d+)?", str(value))
+                name_match = re.search(r"№\s*0*(\d+)", str(station.get("n", "")))
                 station_id = int(name_match.group(1)) if name_match else None
 
                 # Для Двуреченска дополнительно ищем по адресу:
@@ -182,7 +182,7 @@ def format_price(value):
     if value in (None, ""):
         return None
     try:
-        match = re.search(r"\\d+(?:[.,]\\d+)?", str(value))
+        match = re.search(r"\d+(?:[.,]\d+)?", str(value))
         if not match:
             return None
         price = float(match.group(0).replace(",", "."))
