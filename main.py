@@ -4,6 +4,7 @@ import json
 import asyncio
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -16,6 +17,12 @@ from telegram.ext import (
 
 # Настройки
 TOKEN = os.getenv("BOT_TOKEN")
+OWNER_ID_RAW = os.getenv("OWNER_ID", "").strip()
+try:
+    OWNER_ID = int(OWNER_ID_RAW) if OWNER_ID_RAW else None
+except ValueError:
+    OWNER_ID = None
+
 API_URL = "https://tboo.ru/gpn/data.json"
 
 POLL_SECONDS = 300
@@ -65,6 +72,12 @@ def load_state():
 
 
 state = load_state()
+state.setdefault("chats", [])
+state.setdefault("snapshot", None)
+state.setdefault("stats", {"users": {}, "starts": 0, "commands": {}})
+state["stats"].setdefault("users", {})
+state["stats"].setdefault("starts", 0)
+state["stats"].setdefault("commands", {})
 
 
 def save_state():
@@ -78,6 +91,62 @@ def save_state():
     )
 
     temp.replace(STATE_FILE)
+
+
+def record_activity(update: Update, command: str):
+    """Сохраняет статистику использования по Telegram user ID."""
+    user = update.effective_user
+    if user is None:
+        return
+    stats = state["stats"]
+    user_key = str(user.id)
+    now = datetime.now(timezone.utc).isoformat()
+    record = stats["users"].setdefault(user_key, {"first_seen": now, "last_seen": now})
+    record["last_seen"] = now
+    commands = stats["commands"]
+    commands[command] = commands.get(command, 0) + 1
+    if command == "start":
+        stats["starts"] += 1
+    save_state()
+
+
+def format_stats():
+    stats = state["stats"]
+    now = datetime.now(timezone.utc)
+    active_7d = 0
+    for record in stats["users"].values():
+        try:
+            if datetime.fromisoformat(record["last_seen"]) >= now - timedelta(days=7):
+                active_7d += 1
+        except (KeyError, TypeError, ValueError):
+            continue
+    commands = stats["commands"]
+    return (
+        "📊 Статистика бота «Бензин Уралмаш»\n\n"
+        f"👥 Всего пользователей: {len(stats['users'])}\n"
+        f"🔔 Активных подписок: {len(state['chats'])}\n"
+        f"📅 Пользовались за 7 дней: {active_7d}\n"
+        f"🚀 Всего запусков /start: {stats['starts']}\n\n"
+        "Использование команд:\n"
+        f"/status: {commands.get('status', 0)}\n"
+        f"/start: {commands.get('start', 0)}\n"
+        f"/stop: {commands.get('stop', 0)}\n"
+        f"/gasstations: {commands.get('gasstations', 0)}\n"
+        f"/settings: {commands.get('settings', 0)}"
+    )
+
+
+async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(f"Твой Telegram ID: {update.effective_user.id}")
+
+
+async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if OWNER_ID is None or user is None or user.id != OWNER_ID:
+        await update.message.reply_text("Эта команда доступна только владельцу бота.")
+        return
+    record_activity(update, "stats")
+    await update.message.reply_text(format_stats())
 
 
 def fetch_snapshot():
@@ -197,6 +266,7 @@ async def start(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    record_activity(update, "start")
     chat_id = update.effective_chat.id
 
     if chat_id not in state["chats"]:
@@ -220,6 +290,7 @@ async def stop(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    record_activity(update, "stop")
     chat_id = update.effective_chat.id
 
     if chat_id in state["chats"]:
@@ -236,6 +307,7 @@ async def status(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    record_activity(update, "status")
     await update.message.reply_text(
         "Проверяю данные карты..."
     )
@@ -277,6 +349,7 @@ async def gasstations(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    record_activity(update, "gasstations")
     lines = ["Отслеживаемые АЗС:\n"]
 
     for number, address in STATIONS.items():
@@ -291,6 +364,7 @@ async def settings(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    record_activity(update, "settings")
     await update.message.reply_text(
         "Настройки мониторинга:\n\n"
         "Период проверки: 5 минут\n"
@@ -383,6 +457,8 @@ def main():
     app.add_handler(CommandHandler("status", status))
     app.add_handler(CommandHandler("gasstations", gasstations))
     app.add_handler(CommandHandler("settings", settings))
+    app.add_handler(CommandHandler("myid", myid))
+    app.add_handler(CommandHandler("stats", stats_command))
 
     logger.info("Бот запускается")
 
