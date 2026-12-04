@@ -131,7 +131,7 @@ def fetch_snapshot():
                     code, flag = str(item[0]), item[2]
                     if code in FUELS and flag in (0, 1, False, True):
                         fuel_flags[code] = bool(flag)
-                found[station_id] = {code: fuel_flags.get(code) for code in FUELS}
+                found[str(station_id)] = {code: fuel_flags.get(code) for code in FUELS}
                 logger.info("Найдена %s: %s", station.get("n"), found[station_id])
 
             missing = sorted(expected_ids - {int(key) for key in found})
