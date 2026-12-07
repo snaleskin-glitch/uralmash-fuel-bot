@@ -690,6 +690,19 @@ def format_price(value):
     except (TypeError, ValueError):
         return None
 
+def parse_price_number(value):
+    """Возвращает цену числом для сравнения двух снимков."""
+    if value in (None, ""):
+        return None
+    try:
+        match = re.search(r"\d+(?:[.,]\d+)?", str(value))
+        if not match:
+            return None
+        price = round(float(match.group(0).replace(",", ".")), 2)
+        return price if price > 0 else None
+    except (TypeError, ValueError):
+        return None
+
 
 async def start(
     update: Update,
@@ -873,6 +886,40 @@ async def monitor(app: Application):
                     new_values = current.get(key, {})
 
                     for fuel_id, fuel_name in FUELS.items():
+                        old_price = parse_price_number(
+                            old_values.get("_prices", {}).get(fuel_id)
+                        )
+                        new_price = parse_price_number(
+                            new_values.get("_prices", {}).get(fuel_id)
+                        )
+
+                        # Уведомляем только о подтверждённом снижении цены:
+                        # обе цены должны присутствовать в двух последовательных снимках.
+                        if (
+                            old_price is not None
+                            and new_price is not None
+                            and new_price < old_price
+                        ):
+                            decrease = round(old_price - new_price, 2)
+                            price_message = (
+                                "📉 БЕНЗИН ПОДЕШЕВЕЛ!\\n\\n"
+                                f"АЗС: {address}\\n"
+                                f"Топливо: {fuel_name}\\n"
+                                f"Было: {old_price:.2f} ₽\\n"
+                                f"Стало: {new_price:.2f} ₽\\n"
+                                f"Снижение: −{decrease:.2f} ₽ за литр"
+                            )
+                            for chat_id in list(state["chats"]):
+                                try:
+                                    await app.bot.send_message(
+                                        chat_id=chat_id,
+                                        text=price_message,
+                                    )
+                                except Exception:
+                                    logger.exception(
+                                        "Не удалось отправить уведомление о снижении цены"
+                                    )
+
                         old = old_values.get(fuel_id)
                         new = new_values.get(fuel_id)
 
