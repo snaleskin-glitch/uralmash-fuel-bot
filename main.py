@@ -460,10 +460,12 @@ def load_state():
 state = load_state()
 state.setdefault("chats", [])
 state.setdefault("snapshot", None)
-state.setdefault("stats", {"users": {}, "starts": 0, "commands": {}})
+state.setdefault("stats", {"users": {}, "starts": 0, "commands": {}, "days": {}, "notifications": {}})
 state["stats"].setdefault("users", {})
 state["stats"].setdefault("starts", 0)
 state["stats"].setdefault("commands", {})
+state["stats"].setdefault("days", {})
+state["stats"].setdefault("notifications", {})
 
 
 def save_state():
@@ -480,13 +482,16 @@ def save_state():
 
 
 def record_activity(update: Update, command: str):
-    """Сохраняет статистику использования по Telegram user ID."""
+    """Записывает пользователя, активность по дням и использование разделов."""
     user = update.effective_user
     if user is None:
         return
     stats = state["stats"]
+    stats.setdefault("days", {})
     user_key = str(user.id)
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    local_day = now_dt.astimezone(timezone(timedelta(hours=5))).date().isoformat()
     record = stats["users"].setdefault(user_key, {"first_seen": now, "last_seen": now})
     record["last_seen"] = now
     record["first_name"] = user.first_name or ""
@@ -496,33 +501,119 @@ def record_activity(update: Update, command: str):
     commands[command] = commands.get(command, 0) + 1
     if command == "start":
         stats["starts"] += 1
+    day = stats["days"].setdefault(local_day, {"users": [], "events": {}})
+    if user_key not in day["users"]:
+        day["users"].append(user_key)
+    day.setdefault("events", {})
+    day["events"][command] = day["events"].get(command, 0) + 1
+    # Храним ежедневную детализацию за последние 90 дней, общие счётчики не удаляем.
+    cutoff = (now_dt.astimezone(timezone(timedelta(hours=5))).date() - timedelta(days=90)).isoformat()
+    for day_key in list(stats["days"]):
+        if day_key < cutoff:
+            del stats["days"][day_key]
     save_state()
+
+
+def record_notification(kind: str, success: bool):
+    stats = state["stats"]
+    stats.setdefault("notifications", {})
+    bucket = stats["notifications"].setdefault(kind, {"sent": 0, "failed": 0})
+    bucket["sent" if success else "failed"] += 1
+    now_dt = datetime.now(timezone.utc)
+    local_day = now_dt.astimezone(timezone(timedelta(hours=5))).date().isoformat()
+    day = stats.setdefault("days", {}).setdefault(local_day, {"users": [], "events": {}})
+    day.setdefault("notifications", {})
+    daily_bucket = day["notifications"].setdefault(kind, {"sent": 0, "failed": 0})
+    daily_bucket["sent" if success else "failed"] += 1
+    save_state()
+
+
+async def send_tracked_notification(app: Application, chat_id: int, message: str, kind: str):
+    try:
+        await app.bot.send_message(chat_id=chat_id, text=message)
+        record_notification(kind, True)
+    except Exception:
+        record_notification(kind, False)
+        logger.exception("Не удалось отправить уведомление типа %s", kind)
 
 
 def format_stats():
     stats = state["stats"]
     now = datetime.now(timezone.utc)
-    active_7d = 0
-    for record in stats["users"].values():
+    users = list(stats["users"].values())
+    active = {7: 0, 30: 0}
+    new_users = {7: 0, 30: 0}
+    for record in users:
         try:
-            if datetime.fromisoformat(record["last_seen"]) >= now - timedelta(days=7):
-                active_7d += 1
+            last_seen = datetime.fromisoformat(record["last_seen"])
+            first_seen = datetime.fromisoformat(record["first_seen"])
+            for period in (7, 30):
+                if last_seen >= now - timedelta(days=period):
+                    active[period] += 1
+                if first_seen >= now - timedelta(days=period):
+                    new_users[period] += 1
         except (KeyError, TypeError, ValueError):
             continue
-    commands = stats["commands"]
+
+    notifications = stats.get("notifications", {})
+    def notification_total(kind, field):
+        return notifications.get(kind, {}).get(field, 0)
+
+    days = stats.get("days", {})
+    today = datetime.now(timezone(timedelta(hours=5))).date()
+    daily_lines = []
+    for offset in range(6, -1, -1):
+        day_key = (today - timedelta(days=offset)).isoformat()
+        day = days.get(day_key, {})
+        daily_lines.append(
+            f"{day_key[5:]}: {len(day.get('users', []))} чел. / "
+            f"{sum(day.get('events', {}).values())} действий"
+        )
+
+    labels = {
+        "status": "Проверка бензина",
+        "self_washes": "Мойки самообслуживания",
+        "hand_washes": "Ручные автомойки",
+        "automatic_washes": "Автоматические мойки",
+        "detailing": "Детейлинг",
+        "autoshops": "Автомагазины",
+        "gasstations": "Список АЗС",
+        "settings": "Настройки",
+    }
+    feature_counts = []
+    for key, label in labels.items():
+        count = stats["commands"].get(key, 0)
+        if count:
+            feature_counts.append((count, label))
+    feature_counts.sort(reverse=True)
+    popular = "\n".join(f"• {label}: {count}" for count, label in feature_counts[:5]) or "Пока нет данных"
+
     return (
-        "📊 Статистика бота «Бензин Уралмаш»\n\n"
-        f"👥 Всего пользователей: {len(stats['users'])}\n"
-        f"🔔 Активных подписок: {len(state['chats'])}\n"
-        f"📅 Пользовались за 7 дней: {active_7d}\n"
-        f"🚀 Всего запусков /start: {stats['starts']}\n\n"
-        "Использование команд:\n"
-        f"/status: {commands.get('status', 0)}\n"
-        f"/start: {commands.get('start', 0)}\n"
-        f"/stop: {commands.get('stop', 0)}\n"
-        f"/gasstations: {commands.get('gasstations', 0)}\n"
-        f"/settings: {commands.get('settings', 0)}"
+        "📊 АНАЛИТИКА «БЕНЗИН УРАЛМАШ»\n\n"
+        "👥 АУДИТОРИЯ\n"
+        f"Всего пользователей: {len(users)}\n"
+        f"Активны сегодня: {active[1] if 1 in active else sum(1 for r in users if _seen_within(r, now, 1))}\n"
+        f"Активны за 7 дней: {active[7]}\n"
+        f"Активны за 30 дней: {active[30]}\n"
+        f"Новых за 7 дней: {new_users[7]}\n"
+        f"Новых за 30 дней: {new_users[30]}\n"
+        f"Подписаны на уведомления: {len(state['chats'])}\n\n"
+        "🔔 УВЕДОМЛЕНИЯ (за всё время)\n"
+        f"Появление/исчезновение топлива: {notification_total('availability', 'sent')} отправлено, {notification_total('availability', 'failed')} ошибок\n"
+        f"Снижение цены: {notification_total('price_drop', 'sent')} отправлено, {notification_total('price_drop', 'failed')} ошибок\n\n"
+        "🔥 ПОПУЛЯРНЫЕ РАЗДЕЛЫ (за всё время)\n"
+        f"{popular}\n\n"
+        "📅 АКТИВНОСТЬ ПО ДНЯМ (последние 7 дней)\n"
+        + "\n".join(daily_lines)
+        + f"\n\n🚀 Всего запусков /start: {stats['starts']}"
     )
+
+
+def _seen_within(record, now, days):
+    try:
+        return datetime.fromisoformat(record["last_seen"]) >= now - timedelta(days=days)
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -827,16 +918,19 @@ async def menu_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     action = MENU_BUTTONS.get(update.message.text)
     if action == "autoservices":
+        record_activity(update, "autoservices")
         await update.message.reply_text(
             "🚗 Раздел автоуслуг. Выбери нужный пункт:",
             reply_markup=AUTO_KEYBOARD,
         )
     elif action == "management":
+        record_activity(update, "management")
         await update.message.reply_text(
             "⚙️ Управление ботом. Выбери нужный пункт:",
             reply_markup=MANAGEMENT_KEYBOARD,
         )
     elif action == "main_menu":
+        record_activity(update, "main_menu")
         await update.message.reply_text(
             "Главное меню:",
             reply_markup=MAIN_KEYBOARD,
@@ -911,15 +1005,9 @@ async def monitor(app: Application):
                                 f"Снижение: −{decrease:.2f} ₽ за литр"
                             )
                             for chat_id in list(state["chats"]):
-                                try:
-                                    await app.bot.send_message(
-                                        chat_id=chat_id,
-                                        text=price_message,
-                                    )
-                                except Exception:
-                                    logger.exception(
-                                        "Не удалось отправить уведомление о снижении цены"
-                                    )
+                                await send_tracked_notification(
+                                    app, chat_id, price_message, "price_drop"
+                                )
 
                         old = old_values.get(fuel_id)
                         new = new_values.get(fuel_id)
@@ -944,15 +1032,9 @@ async def monitor(app: Application):
                             )
 
                         for chat_id in list(state["chats"]):
-                            try:
-                                await app.bot.send_message(
-                                    chat_id=chat_id,
-                                    text=message,
-                                )
-                            except Exception:
-                                logger.exception(
-                                    "Не удалось отправить уведомление"
-                                )
+                            await send_tracked_notification(
+                                app, chat_id, message, "availability"
+                            )
 
             state["snapshot"] = current
             save_state()
