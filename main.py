@@ -542,11 +542,14 @@ def format_stats():
     now = datetime.now(timezone.utc)
     users = list(stats["users"].values())
     active = {7: 0, 30: 0}
+    active_today = 0
     new_users = {7: 0, 30: 0}
     for record in users:
         try:
             last_seen = datetime.fromisoformat(record["last_seen"])
             first_seen = datetime.fromisoformat(record["first_seen"])
+            if last_seen >= now - timedelta(days=1):
+                active_today += 1
             for period in (7, 30):
                 if last_seen >= now - timedelta(days=period):
                     active[period] += 1
