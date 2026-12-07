@@ -428,7 +428,9 @@ LIMITS = {
     143: "Бензин: до 60 л за одну заправку",
 }
 
-STATE_FILE = Path("data/state.json")
+# По умолчанию сохраняем прежний путь; Railway Volume можно подключить через STATE_DIR.
+STATE_FILE = Path(os.getenv("STATE_DIR", "data")) / "state.json"
+LEGACY_STATE_FILE = Path("data/state.json")
 
 # Логирование
 logging.basicConfig(
@@ -445,6 +447,17 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 def load_state():
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    # При первом подключении Railway Volume переносим прежнюю статистику
+    # из ./data/state.json в постоянную папку, не затирая уже сохранённые данные.
+    if not STATE_FILE.exists() and LEGACY_STATE_FILE != STATE_FILE and LEGACY_STATE_FILE.exists():
+        try:
+            legacy_content = LEGACY_STATE_FILE.read_text(encoding="utf-8")
+            json.loads(legacy_content)  # Проверяем JSON до копирования.
+            STATE_FILE.write_text(legacy_content, encoding="utf-8")
+            logger.info("Перенесено старое состояние из %s в %s", LEGACY_STATE_FILE, STATE_FILE)
+        except Exception:
+            logger.exception("Не удалось перенести старое состояние в постоянное хранилище")
 
     if STATE_FILE.exists():
         try:
