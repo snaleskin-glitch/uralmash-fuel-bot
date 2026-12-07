@@ -902,11 +902,11 @@ async def monitor(app: Application):
                         ):
                             decrease = round(old_price - new_price, 2)
                             price_message = (
-                                "📉 БЕНЗИН ПОДЕШЕВЕЛ!\\n\\n"
-                                f"АЗС: {address}\\n"
-                                f"Топливо: {fuel_name}\\n"
-                                f"Было: {old_price:.2f} ₽\\n"
-                                f"Стало: {new_price:.2f} ₽\\n"
+                                "📉 БЕНЗИН ПОДЕШЕВЕЛ!\n\n"
+                                f"АЗС: {address}\n"
+                                f"Топливо: {fuel_name}\n"
+                                f"Было: {old_price:.2f} ₽\n"
+                                f"Стало: {new_price:.2f} ₽\n"
                                 f"Снижение: −{decrease:.2f} ₽ за литр"
                             )
                             for chat_id in list(state["chats"]):
