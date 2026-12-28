@@ -92,7 +92,7 @@ async function monitor(env){
 }
 async function handleUpdate(update,env){
  const msg=update.message;if(!msg||!msg.chat||!msg.from)return;const chat=msg.chat.id,user=msg.from,text=String(msg.text||"").trim();if(!text)return;
- const s=await loadState(),command=text.split(/\s+/)[0].split("@")[0].toLowerCase(),isOwner=env.OWNER_ID&&String(user.id)===String(env.OWNER_ID);
+ const s=await loadState(env),command=text.split(/\s+/)[0].split("@")[0].toLowerCase(),isOwner=env.OWNER_ID&&String(user.id)===String(env.OWNER_ID);
  if(command==="/start"||text==="🔔 Включить уведомления"){activity(s,user,"start");if(!s.chats.includes(chat))s.chats.push(chat);await saveState(env,s);await send(env,chat,"Привет! Я бот «Бензин Уралмаш».\n\nПодписка на уведомления включена.\nОтслеживаю "+Object.keys(STATIONS).length+" АЗС Газпромнефть.\nПроверка каждые 5 минут.\nУведомляю о появлении/исчезновении топлива и снижении цены.\n\nКоманды:\n/status — наличие топлива\n/gasstations — список АЗС\n/settings — настройки\n/stop — отключить уведомления",MAIN_KB);return;}
  if(command==="/stop"||text==="🔕 Отключить уведомления"){activity(s,user,"stop");s.chats=s.chats.filter(x=>x!==chat);await saveState(env,s);await send(env,chat,"Уведомления отключены. Для повторной подписки отправь /start.",MAIN_KB);return;}
  if(command==="/myid"){await send(env,chat,"Твой Telegram ID: "+user.id,MAIN_KB);return;}
