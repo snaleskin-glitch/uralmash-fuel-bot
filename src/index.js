@@ -76,7 +76,7 @@ function statsText(s){
 }
 async function trackSend(env,s,chat,text,kind){try{await send(env,chat,text);notificationStat(s,kind,true);}catch(e){console.error("notification failed",chat,e);notificationStat(s,kind,false);}}
 async function monitor(env){
- const s=await loadState();
+ const s=await loadState(env);
  try{
   const current=await fetchSnapshot(),previous=s.snapshot;
   if(previous)for(const[id,address]of Object.entries(STATIONS)){const old=previous[id]||{},cur=current[id]||{};
